@@ -241,6 +241,35 @@ func entityCallMethodSpecFor(name string) (entityCallMethodSpec, bool) {
 				{Key: "storage_kind", Type: "varchar", DisplayName: "Storage Kind", Description: "Optional storage kind used to select a specific StorageLink target. Echoed into the plan; not consumed by the open-source planner."},
 			},
 		}, true
+	case "get_event", "get_events":
+		return entityCallMethodSpec{
+			Name: "get_events",
+			Params: []model.EntityCallParam{
+				{Key: "domain", Type: "varchar", DisplayName: "event_set Domain", Required: true},
+				{Key: "name", Type: "varchar", DisplayName: "event_set Name", Required: true},
+				{
+					Key:         "query",
+					Type:        "varchar",
+					DisplayName: "Query expression for event fields",
+					Description: "Basic SPL where syntax, for example platform = 'aliyun' and scenario = 'config_change'.",
+				},
+				{
+					Key:         "start_time",
+					Type:        "varchar",
+					DisplayName: "Start time",
+					Description: "Start time for the query range (ISO 8601 or timestamp).",
+				},
+				{
+					Key:         "end_time",
+					Type:        "varchar",
+					DisplayName: "End time",
+					Description: "End time for the query range (ISO 8601 or timestamp).",
+				},
+				{Key: "storage_domain", Type: "varchar", DisplayName: "Storage Domain", Description: "Optional storage domain used to select a specific StorageLink target. Echoed into the plan; not consumed by the open-source planner."},
+				{Key: "storage_name", Type: "varchar", DisplayName: "Storage Name", Description: "Optional storage name used to select a specific StorageLink target. Echoed into the plan; not consumed by the open-source planner."},
+				{Key: "storage_kind", Type: "varchar", DisplayName: "Storage Kind", Description: "Optional storage kind used to select a specific StorageLink target. Echoed into the plan; not consumed by the open-source planner."},
+			},
+		}, true
 	default:
 		return entityCallMethodSpec{}, false
 	}

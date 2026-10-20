@@ -204,6 +204,7 @@ func (s *Service) Examples(ctx context.Context) ([]string, error) {
 		".entity_set with(domain='platform', name='platform.service') | entity-call list_knowledge()",
 		".entity_set with(domain='devops', name='devops.service', ids=['10000000000000000000000000000101']) | entity-call get_logs('devops', 'devops.log.service', query='level = \"ERROR\"')",
 		".entity_set with(domain='devops', name='devops.service', ids=['10000000000000000000000000000101']) | entity-call get_metrics('devops', 'devops.metric.service', 'request_count', step='30s')",
+		".entity_set with(domain='devops', name='devops.service', ids=['10000000000000000000000000000101']) | entity-call get_events('devops', 'devops.event.ops_activity', start_time='2026-10-01T00:00:00Z', end_time='2026-10-20T23:59:59Z', query='platform = \"aliyun\" and scenario = \"config_change\"')",
 		".runbook_set with(domain='apm', type='knowledge', query='how to mitigate slow request', mode='hyper', topk=5)",
 		".runbook_set with(domain='apm', type='observations', query='cache miss spike', mode='vector', topk=10)",
 		".topo | graph-call getNeighborNodes('full', 2, [(:\"devops@devops.service\" {__entity_id__: '10000000000000000000000000000101'})]) | limit 20",

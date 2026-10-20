@@ -1,0 +1,26 @@
+kind: http_api
+metadata:
+  name: "devops.openapi.ops_activity"
+  domain: devops
+  display_name:
+    en_us: "DevOps OpenAPI Operations Activity"
+    zh_cn: "DevOps OpenAPI 运维活动"
+  description:
+    en_us: "OpenAPI endpoint for querying operations activity events."
+    zh_cn: "用于查询运维活动事件的 OpenAPI 端点。"
+spec:
+  base_url: "https://api.ops.example.com"
+  endpoint: "/v1/activities"
+  method: "GET"
+  auth_type: "bearer"
+  auth_token: "${OPS_API_TOKEN}"
+  time_field: start_time
+  time_unit: "iso8601"
+  default_limit: 100
+  max_limit: 1000
+  read_only: true
+  tags:
+    sample: multi-domain-quickstart
+    role: events
+    family: http-api
+  family: "http-api"

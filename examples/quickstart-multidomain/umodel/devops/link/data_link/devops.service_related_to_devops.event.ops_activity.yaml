@@ -1,0 +1,23 @@
+kind: data_link
+schema:
+  url: "umodel.aliyun.com"
+  version: "v1.0.0"
+metadata:
+  name: "devops.service_related_to_devops.event.ops_activity"
+  domain: devops
+  display_name:
+    en_us: "Service related to operations activity events"
+    zh_cn: "服务关联运维活动事件"
+spec:
+  src:
+    domain: devops
+    kind: entity_set
+    name: devops.service
+  dest:
+    domain: devops
+    kind: event_set
+    name: devops.event.ops_activity
+  fields_mapping:
+    id: service_id
+    environment: environment
+  data_link_type: related_to
