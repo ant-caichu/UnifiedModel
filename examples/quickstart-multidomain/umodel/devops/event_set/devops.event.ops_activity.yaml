@@ -1,0 +1,107 @@
+kind: event_set
+schema:
+  url: "umodel.aliyun.com"
+  version: "v1.0.0"
+metadata:
+  name: "devops.event.ops_activity"
+  domain: devops
+  display_name:
+    en_us: "Operations Activity Events"
+    zh_cn: "运维活动事件"
+  description:
+    en_us: "Operations change activities (deployments, config changes, scaling, etc.) related to DevOps services."
+    zh_cn: "与 DevOps 服务关联的运维变更活动（部署、配置变更、扩缩容等）。"
+spec:
+  fields:
+    - name: start_time
+      type: time
+      display_name:
+        en_us: "Start Time"
+        zh_cn: "开始时间"
+    - name: end_time
+      type: time
+      display_name:
+        en_us: "End Time"
+        zh_cn: "结束时间"
+    - name: service_id
+      type: string
+      display_name:
+        en_us: "Service ID"
+        zh_cn: "服务 ID"
+    - name: environment
+      type: string
+      display_name:
+        en_us: "Environment"
+        zh_cn: "环境"
+    - name: platform
+      type: string
+      display_name:
+        en_us: "Platform"
+        zh_cn: "运维平台"
+    - name: scenario
+      type: string
+      display_name:
+        en_us: "Scenario"
+        zh_cn: "运维场景"
+    - name: operation_type
+      type: string
+      display_name:
+        en_us: "Operation Type"
+        zh_cn: "操作类型"
+    - name: operator
+      type: string
+      display_name:
+        en_us: "Operator"
+        zh_cn: "操作者"
+    - name: approver
+      type: string
+      display_name:
+        en_us: "Approver"
+        zh_cn: "审批者"
+    - name: status
+      type: string
+      display_name:
+        en_us: "Status"
+        zh_cn: "状态"
+    - name: details
+      type: json
+      display_name:
+        en_us: "Details"
+        zh_cn: "详情"
+
+  time_field: start_time
+  start_time_field: start_time
+  end_time_field: end_time
+
+  name_fields:
+    - operation_type
+    - status
+
+  tag_fields:
+    - service_id
+    - environment
+    - platform
+    - scenario
+    - operation_type
+    - operator
+    - status
+
+  ordered_fields:
+    - start_time
+    - service_id
+    - platform
+    - scenario
+    - operation_type
+    - operator
+    - status
+
+  default_order: desc
+
+  personnel_fields:
+    operator: operator
+    approver: approver
+
+  entity_fields:
+    entity_id: service_id
+    domain: domain
+    entity_type: entity_type

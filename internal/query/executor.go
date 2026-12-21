@@ -185,6 +185,8 @@ func (e *Executor) executeEntitySetCall(ctx context.Context, workspace string, p
 		return e.executeEntitySetGetLogs(ctx, workspace, plan)
 	case "get_metrics":
 		return e.executeEntitySetGetMetrics(ctx, workspace, plan)
+	case "get_events":
+		return e.executeEntitySetGetEvents(ctx, workspace, plan)
 	default:
 		return model.QueryResult{}, apperrors.WithDetails(apperrors.CodeQueryPlanError, "unsupported entity-call method", map[string]string{"name": plan.EntityCall.Name})
 	}
@@ -428,6 +430,38 @@ func (e *Executor) executeEntitySetGetMetrics(ctx context.Context, workspace str
 	}
 
 	queryPlan, err := e.metricQueryPlan(plan, dataLink, metricSet, bindings[0], metrics)
+	if err != nil {
+		return model.QueryResult{}, err
+	}
+	if plan.Format == model.FormatAgent {
+		return agentPlanResult(queryPlan), nil
+	}
+	return entitySetAssistantQueryResponse(mustJSON(queryPlan)), nil
+}
+
+func (e *Executor) executeEntitySetGetEvents(ctx context.Context, workspace string, plan model.QueryPlan) (model.QueryResult, error) {
+	snapshot, err := e.graph.GetUModelSnapshot(ctx, model.UModelSnapshotRequest{Workspace: workspace})
+	if err != nil {
+		return model.QueryResult{}, err
+	}
+	domain := stringFilter(plan.EntityCall.Parameters["domain"])
+	name := stringFilter(plan.EntityCall.Parameters["name"])
+	dataLink, eventSet, ok := findRelatedDataSet(snapshot.Elements, stringFilter(plan.Filters["domain"]), stringFilter(plan.Filters["name"]), "event_set", domain, name, plan.EntityData)
+	if !ok {
+		return model.QueryResult{}, apperrors.WithDetails(apperrors.CodeQueryPlanError, "related event_set not found", map[string]string{
+			"domain": domain,
+			"name":   name,
+		})
+	}
+	bindings := storageBindingsForDataSet(snapshot.Elements, eventSet, plan.EntityData)
+	if len(bindings) == 0 {
+		return model.QueryResult{}, apperrors.WithDetails(apperrors.CodeQueryPlanError, "event_set storage not found", map[string]string{
+			"domain": domain,
+			"name":   name,
+		})
+	}
+
+	queryPlan, err := e.eventQueryPlan(plan, dataLink, eventSet, bindings[0])
 	if err != nil {
 		return model.QueryResult{}, err
 	}
@@ -1072,6 +1106,51 @@ func (e *Executor) metricQueryPlan(plan model.QueryPlan, dataLink model.UModelEl
 	return queryPlan, nil
 }
 
+func (e *Executor) eventQueryPlan(plan model.QueryPlan, dataLink model.UModelElement, eventSet model.UModelElement, binding storageBinding) (map[string]any, error) {
+	dataLinkMapping := mapValue(dataLink.Spec["fields_mapping"])
+	storageLinkMapping := mapValue(binding.Link.Spec["fields_mapping"])
+	entityIDs := stringSliceValue(plan.Filters["ids"])
+	entityQuery := stringFilter(plan.Filters["query"])
+	dataFilter := stringValue(dataLink.Spec["data_filter"])
+	methodQuery := stringFilter(plan.EntityCall.Parameters["query"])
+	startTime := stringFilter(plan.EntityCall.Parameters["start_time"])
+	endTime := stringFilter(plan.EntityCall.Parameters["end_time"])
+
+	isAgent := plan.Format == model.FormatAgent
+	version := "v1"
+	if isAgent {
+		version = "v1.1"
+	}
+
+	query, err := e.buildEventStorageQuery(eventSet, binding.Storage, dataLinkMapping, storageLinkMapping, entityIDs, entityQuery, dataFilter, methodQuery, startTime, endTime, plan.EntityData, plan.Limit)
+	if err != nil {
+		return nil, err
+	}
+	queryPlan := map[string]any{
+		"mode":         "plan",
+		"version":      version,
+		"operation":    "get_events",
+		"description":  describeEventPlan(eventSet, binding.Storage, methodQuery, startTime, endTime),
+		"next_action":  nextActionExecuteQuery,
+		"source_query": plan.Query,
+		"data_source": map[string]any{
+			"data_set":     agentDataSetRef(eventSet, isAgent, plan.IncludeSpec),
+			"storage":      agentStorageRef(binding.Storage, isAgent, plan.IncludeSpec),
+			"data_link":    agentLinkRef(dataLink, isAgent, plan.IncludeSpec),
+			"storage_link": agentLinkRef(binding.Link, isAgent, plan.IncludeSpec),
+		},
+		"params_echo": echoParams(plan.EntityCall.Parameters),
+		"query":       query,
+	}
+	if startTime != "" || endTime != "" {
+		queryPlan["time_range"] = map[string]any{
+			"from": startTime,
+			"to":   endTime,
+		}
+	}
+	return queryPlan, nil
+}
+
 // nextActionExecuteQuery is the canonical "next_action" hint embedded in every
 // plan-mode response. unified-model returns a plan, not rows: the caller (an AI
 // agent, or any client) is expected to execute the inner storage query in the
@@ -1112,6 +1191,29 @@ func describeLogPlan(logSet, storage model.UModelElement, filter string) string 
 	}
 	parts = append(parts, fmt.Sprintf("(storage: %s/%s).", storage.Kind, storage.Name))
 	parts = append(parts, "The query block is ready to run against that storage; execute it to fetch the log rows.")
+	return strings.Join(parts, " ")
+}
+
+// describeEventPlan returns a one-line human-readable summary of what the event
+// plan does, parallel to describeLogPlan.
+func describeEventPlan(eventSet, storage model.UModelElement, filter, startTime, endTime string) string {
+	parts := []string{fmt.Sprintf("Retrieve events from EventSet %s/%s", eventSet.Domain, eventSet.Name)}
+	if filter != "" {
+		parts = append(parts, fmt.Sprintf("filtered by [%s]", filter))
+	}
+	if startTime != "" || endTime != "" {
+		timeRange := ""
+		if startTime != "" && endTime != "" {
+			timeRange = fmt.Sprintf("from %s to %s", startTime, endTime)
+		} else if startTime != "" {
+			timeRange = fmt.Sprintf("from %s", startTime)
+		} else {
+			timeRange = fmt.Sprintf("to %s", endTime)
+		}
+		parts = append(parts, timeRange)
+	}
+	parts = append(parts, fmt.Sprintf("(storage: %s/%s).", storage.Kind, storage.Name))
+	parts = append(parts, "The query block is ready to run against that storage; execute it to fetch the event rows.")
 	return strings.Join(parts, " ")
 }
 
@@ -1516,6 +1618,45 @@ func (e *Executor) buildLogStorageQuery(logSet model.UModelElement, storage mode
 		"entity_query": entityQuery,
 		"data_filter":  dataFilter,
 		"query":        methodQuery,
+		"limit":        limit,
+	}, nil
+}
+
+func (e *Executor) buildEventStorageQuery(eventSet model.UModelElement, storage model.UModelElement, dataLinkMapping, storageLinkMapping map[string]any, entityIDs []string, entityQuery, dataFilter, methodQuery, startTime, endTime string, entityData *model.EntityData, limit int) (map[string]any, error) {
+	family := firstNonEmpty(stringValue(storage.Spec["family"]), defaultFamilyForKind(storage.Kind))
+	if r, ok := e.registry.Find(family, planrender.MethodGetEvents); ok {
+		out, err := r.Render(planrender.Request{
+			Method:             planrender.MethodGetEvents,
+			DataSet:            eventSet,
+			Storage:            storage,
+			DataLinkMapping:    dataLinkMapping,
+			StorageLinkMapping: storageLinkMapping,
+			EntityIDs:          entityIDs,
+			EntityQuery:        entityQuery,
+			DataFilter:         dataFilter,
+			MethodQuery:        methodQuery,
+			StartTime:          startTime,
+			EndTime:            endTime,
+			EntityData:         entityData,
+			Limit:              limit,
+		})
+		if err != nil {
+			// A matched renderer that fails must surface the error, not fall back
+			// to an unrendered passthrough.
+			return nil, err
+		}
+		return out, nil
+	}
+	// No renderer for this storage family: pass the inputs through unrendered.
+	return map[string]any{
+		"dialect":      storage.Kind,
+		"entity_ids":   entityIDs,
+		"entity_data":  entityDataSummary(entityData),
+		"entity_query": entityQuery,
+		"data_filter":  dataFilter,
+		"query":        methodQuery,
+		"start_time":   startTime,
+		"end_time":     endTime,
 		"limit":        limit,
 	}, nil
 }

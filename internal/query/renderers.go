@@ -45,6 +45,8 @@ func defaultFamilyForKind(kind string) string {
 		return "label-timeseries"
 	case "elasticsearch":
 		return "document-search"
+	case "http_api", "openapi", "rest_api":
+		return "http-api"
 	default:
 		return ""
 	}
@@ -57,5 +59,6 @@ func newDefaultRegistry() *planrender.Registry {
 	r.Register(labelTimeseriesRenderer{})
 	r.Register(documentSearchRenderer{})
 	r.Register(sqlTableRenderer{})
+	r.Register(httpAPIRenderer{})
 	return r
 }

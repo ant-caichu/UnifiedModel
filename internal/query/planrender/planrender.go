@@ -1,5 +1,5 @@
 // Package planrender defines the pluggable contract for rendering an EntitySet
-// method (get_metrics / get_logs) into a storage-native query block.
+// method (get_metrics / get_logs / get_events) into a storage-native query block.
 //
 // The open-source Query Service returns a *plan* — it never connects to or
 // executes against the backing storage. Rendering is therefore pure
@@ -22,14 +22,15 @@ type Method string
 const (
 	MethodGetMetrics Method = "get_metrics"
 	MethodGetLogs    Method = "get_logs"
+	MethodGetEvents  Method = "get_events"
 )
 
 // Request is the normalized input a Renderer needs to build a storage query.
-// It is the superset of the get_metrics and get_logs inputs; log rendering
-// leaves Metrics / QueryType / Step zero.
+// It is the superset of the get_metrics, get_logs, and get_events inputs; log rendering
+// leaves Metrics / QueryType / Step zero; event rendering uses StartTime / EndTime.
 type Request struct {
 	Method             Method
-	DataSet            model.UModelElement // the metric_set or log_set
+	DataSet            model.UModelElement // the metric_set, log_set, or event_set
 	Storage            model.UModelElement
 	DataLinkMapping    map[string]any // entity field -> dataset field (fields_mapping)
 	StorageLinkMapping map[string]any // dataset field -> storage field (fields_mapping)
@@ -41,6 +42,8 @@ type Request struct {
 	Metrics            []map[string]any // get_metrics only
 	QueryType          string           // get_metrics only
 	Step               string           // get_metrics only
+	StartTime          string           // get_events only (ISO 8601 or timestamp)
+	EndTime            string           // get_events only (ISO 8601 or timestamp)
 	Limit              int
 }
 
